@@ -2,7 +2,7 @@ FROM rust:1-bookworm AS builder
 WORKDIR /app
 RUN rustup target add wasm32-unknown-unknown \
  && cargo install --locked wasm-bindgen-cli --version 0.2.130
-COPY Cargo.toml LICENSE ./
+COPY Cargo.toml Cargo.lock LICENSE ./
 COPY crates ./crates
 COPY web/static ./web/static
 COPY scripts ./scripts
