@@ -1,0 +1,4 @@
+{$GEODE_DOMAIN:geode.gcloud.my.id} {
+    encode gzip zstd
+    reverse_proxy geode:8080
+}

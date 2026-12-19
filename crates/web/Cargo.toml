@@ -1,0 +1,27 @@
+[package]
+name = "geode-web"
+description = "Geode frontend (Leptos CSR compiled to WASM)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+geode-shared = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+leptos = { version = "0.8.23", features = ["csr"] }
+gloo-net = { version = "0.6.0", default-features = false, features = ["http", "json"] }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3.107"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = [
+    "Blob", "Clipboard", "CloseEvent", "DataTransfer", "Document", "DomTokenList",
+    "DragEvent", "Element", "Event", "EventTarget", "File", "FileList", "FormData",
+    "Headers", "History", "HtmlDialogElement", "HtmlElement", "HtmlInputElement",
+    "HtmlSelectElement", "HtmlTextAreaElement", "KeyboardEvent", "Location",
+    "MediaQueryList", "MessageEvent", "Navigator", "Node", "RequestInit", "Response",
+    "Storage", "Url", "WebSocket", "Window"
+] }

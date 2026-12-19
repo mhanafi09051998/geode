@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Geode - Self-Hosted Cloud Drive</title>
+  <meta name="description" content="Open-source, self-hosted cloud drive built in fullstack Rust. Store files, edit docs and spreadsheets, share links, and mount via WebDAV.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,9 28,23 16,30 4,23 4,9' fill='%230B57D0'/%3E%3Cpolygon points='16,7 23,11 23,21 16,25 9,21 9,11' fill='%23C2E7FF'/%3E%3Cpolygon points='16,7 23,11 16,16 9,11' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/home.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/drive.css">
+  <link rel="stylesheet" href="/styles/dialogs.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('geode_theme');
+      if (t === 'light' || t === 'dark') {
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="color-scheme"]').content = t;
+      }
+    })();
+  </script>
+</head>
+<body>
+  <noscript>Geode requires JavaScript and WebAssembly enabled.</noscript>
+  <script type="module">
+    import init from '/pkg/geode_web.js';
+    init('/pkg/geode_web_bg.wasm');
+  </script>
+</body>
+</html>

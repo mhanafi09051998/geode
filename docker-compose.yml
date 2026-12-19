@@ -1,0 +1,43 @@
+services:
+  geode:
+    build: .
+    container_name: geode
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${GEODE_HOST_BIND:-127.0.0.1}:${GEODE_PORT:-8080}:8080"
+    volumes:
+      - geode_data:/data
+    environment:
+      GEODE_BIND: "0.0.0.0:8080"
+      GEODE_DATA_DIR: "/data"
+      GEODE_STATIC_DIR: "/app/web/dist"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - geode
+
+  collabora:
+    image: collabora/code:latest
+    profiles: ["collabora"]
+    restart: unless-stopped
+    environment:
+      extra_params: "--o:ssl.enable=false --o:ssl.termination=true"
+    ports:
+      - "127.0.0.1:9980:9980"
+
+volumes:
+  geode_data:
+  caddy_data:
+  caddy_config:
