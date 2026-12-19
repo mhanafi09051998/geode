@@ -1,9 +1,12 @@
 .home-page {
   min-height: 100vh;
-  background: var(--bg);
+  background: linear-gradient(180deg, #dfeaf8 0%, #eaf1fa 38%, #f3f1f3 72%, #f8e9de 100%);
   color: var(--text);
   display: flex;
   flex-direction: column;
+}
+:root[data-theme="dark"] .home-page {
+  background: linear-gradient(180deg, #0a1222 0%, #0d1830 40%, #13223f 80%, #1a2744 100%);
 }
 
 .home-nav {
