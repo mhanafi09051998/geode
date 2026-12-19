@@ -1,3 +1,4 @@
+use crate::collab::CollabHub;
 use crate::config::Config;
 use crate::mail::Mailer;
 use axum::http::StatusCode;
@@ -17,6 +18,7 @@ pub struct AppState {
     pub events: broadcast::Sender<WsEvent>,
     pub wopi_secret: Arc<[u8; 32]>,
     pub mailer: Arc<Mailer>,
+    pub collab: Arc<CollabHub>,
 }
 
 impl AppState {

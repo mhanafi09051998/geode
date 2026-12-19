@@ -95,8 +95,10 @@ pub async fn add_comment(State(st): State<AppState>, user: AuthUser, Path(node_i
     let name: String = conn.query_row("SELECT name FROM nodes WHERE id = ?1", [&node_id], |row| row.get(0)).unwrap_or_default();
     log_activity(&conn, Some(&node_id), &name, &user.id, "comment", body);
     drop(conn);
-    st.broadcast("refresh", Some(node_id.clone()), None, "Comment added");
-    Ok(Json(CommentItem { id, node_id, author_id: user.id, author_name: user.name, body: body.into(), resolved: false, created_at: now }))
+    let item = CommentItem { id, node_id: node_id.clone(), author_id: user.id, author_name: user.name, body: body.into(), resolved: false, created_at: now };
+    st.collab.broadcast_doc(&node_id, geode_shared::CollabMsg::CommentAdded { comment: item.clone() });
+    st.broadcast("refresh", Some(node_id), None, "Comment added");
+    Ok(Json(item))
 }
 
 pub async fn resolve_comment(State(st): State<AppState>, user: AuthUser, Path((node_id, comment_id)): Path<(String, String)>) -> ApiResult<Json<serde_json::Value>> {

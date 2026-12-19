@@ -20,6 +20,7 @@ fn setup() -> TestEnv {
         bind: "127.0.0.1:0".into(),
         data_dir: tmp.path().join("data"),
         static_dir: tmp.path().join("static"),
+        craft_dir: tmp.path().join("apps"),
         default_quota_bytes: 1024 * 1024 * 5,
         wopi_url: Some("https://office.example.com".into()),
         public_url: "http://localhost:8080".into(),
@@ -36,6 +37,7 @@ fn setup() -> TestEnv {
         events,
         wopi_secret: wopi_secret.clone(),
         mailer: Arc::new(Mailer::Capture(sent.clone())),
+        collab: Arc::new(crate::collab::CollabHub::new()),
     };
     TestEnv { app: build_app(st), sent, wopi_secret, _tmp: tmp }
 }
@@ -233,4 +235,35 @@ async fn webdav_propfind_mkcol_put_get_delete() {
     assert_eq!(body, b"geode dav");
     let r = Request::builder().method(Method::DELETE).uri("/webdav/Docs/test.txt").header(header::AUTHORIZATION, &hdr).body(Body::empty()).unwrap();
     assert_eq!(send(&env, r).await.0, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn ooxml_templates_binary_save_and_export_copy() {
+    let env = setup();
+    let (tok, _) = login_otp(&env, "craft@example.com", Some("CraftUser")).await;
+
+    for (kind, ext) in [("doc", ".docx"), ("sheet", ".xlsx"), ("slides", ".pptx")] {
+        let (s, resp) = req_json(&env, Method::POST, "/api/nodes/office", Some(&tok), Some(json!({ "name": "Demo", "kind": kind }))).await;
+        assert_eq!(s, StatusCode::OK);
+        let name = resp["node"]["name"].as_str().unwrap();
+        assert!(name.ends_with(ext), "expected {ext}, got {name}");
+        let nid = resp["node"]["id"].as_str().unwrap();
+
+        let r = Request::builder().method(Method::GET).uri(format!("/api/nodes/{nid}/download")).header(header::AUTHORIZATION, format!("Bearer {tok}")).body(Body::empty()).unwrap();
+        let (ds, _, bytes) = send(&env, r).await;
+        assert_eq!(ds, StatusCode::OK);
+        assert!(bytes.starts_with(b"PK"), "{name} must be a valid zip/OOXML package");
+
+        if kind == "doc" {
+            let r = Request::builder().method(Method::PUT).uri(format!("/api/nodes/{nid}/binary")).header(header::AUTHORIZATION, format!("Bearer {tok}")).body(Body::from(bytes.clone())).unwrap();
+            assert_eq!(send(&env, r).await.0, StatusCode::OK);
+            let (_, vers) = req_json(&env, Method::GET, &format!("/api/nodes/{nid}/versions"), Some(&tok), None).await;
+            assert_eq!(vers.as_array().unwrap().len(), 2);
+
+            let r = Request::builder().method(Method::POST).uri(format!("/api/nodes/{nid}/export-copy?name=Demo-copy.pdf")).header(header::AUTHORIZATION, format!("Bearer {tok}")).body(Body::from("%PDF-1.4")).unwrap();
+            let (es, ev, _) = send(&env, r).await;
+            assert_eq!(es, StatusCode::OK);
+            assert_eq!(ev["name"], "Demo-copy.pdf");
+        }
+    }
 }

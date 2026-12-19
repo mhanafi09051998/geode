@@ -244,3 +244,42 @@ pub struct WsEvent {
     pub parent_id: Option<String>,
     pub message: String,
 }
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CraftAppsInfo {
+    pub wordcraft: bool,
+    pub gridcraft: bool,
+    pub deckcraft: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollabPeer {
+    pub user_id: String,
+    pub name: String,
+    pub email: String,
+    pub color: String,
+    pub role: Role,
+    pub editing: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CollabMsg {
+    Presence {
+        peers: Vec<CollabPeer>,
+    },
+    DocUpdated {
+        node_id: String,
+        version_num: u32,
+        author_id: String,
+        author_name: String,
+        size: u64,
+        updated_at: i64,
+    },
+    CommentAdded {
+        comment: CommentItem,
+    },
+    Editing {
+        active: bool,
+    },
+}

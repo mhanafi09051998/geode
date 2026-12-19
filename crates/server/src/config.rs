@@ -27,6 +27,7 @@ pub struct Config {
     pub bind: String,
     pub data_dir: PathBuf,
     pub static_dir: PathBuf,
+    pub craft_dir: PathBuf,
     pub default_quota_bytes: u64,
     pub wopi_url: Option<String>,
     pub public_url: String,
@@ -41,6 +42,8 @@ impl Config {
         let data_dir = PathBuf::from(env_opt("GEODE_DATA_DIR").unwrap_or_else(|| "./data".into()));
         let static_dir =
             PathBuf::from(env_opt("GEODE_STATIC_DIR").unwrap_or_else(|| "./web/dist".into()));
+        let craft_dir =
+            PathBuf::from(env_opt("GEODE_CRAFT_DIR").unwrap_or_else(|| "./apps".into()));
         let quota_mb: u64 = env_opt("GEODE_DEFAULT_QUOTA_MB")
             .and_then(|v| v.parse().ok())
             .unwrap_or(15 * 1024);
@@ -65,6 +68,7 @@ impl Config {
             bind,
             data_dir,
             static_dir,
+            craft_dir,
             default_quota_bytes: quota_mb.saturating_mul(1024 * 1024),
             wopi_url,
             public_url,

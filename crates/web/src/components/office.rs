@@ -1,4 +1,5 @@
 use crate::api::{get_json, put_json};
+use crate::components::craft_editor::CraftEditor;
 use crate::components::icons::SvgIcon;
 use crate::state::{ActiveModal, AppCtx};
 use geode_shared::{
@@ -10,6 +11,17 @@ use wasm_bindgen_futures::spawn_local;
 
 #[component]
 pub fn OfficeModal(node: FileNode, ctx: AppCtx) -> impl IntoView {
+    let lower = node.name.to_ascii_lowercase();
+    let is_legacy = lower.ends_with(".gdoc") || lower.ends_with(".gsheet") || lower.ends_with(".gslides");
+    let craft_ready = ctx.cfg.get_untracked().is_some_and(|c| match node.kind {
+        NodeKind::Doc => c.craft_apps.wordcraft,
+        NodeKind::Sheet => c.craft_apps.gridcraft,
+        NodeKind::Slides => c.craft_apps.deckcraft,
+        _ => false,
+    });
+    if !is_legacy && craft_ready {
+        return view! { <CraftEditor node=node ctx=ctx/> }.into_any();
+    }
     let dialog_ref: NodeRef<leptos::html::Dialog> = NodeRef::new();
     Effect::new(move |_| {
         if let Some(d) = dialog_ref.get()
@@ -182,5 +194,5 @@ pub fn OfficeModal(node: FileNode, ctx: AppCtx) -> impl IntoView {
                 }}
             </div>
         </dialog>
-    }
+    }.into_any()
 }

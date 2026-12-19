@@ -75,6 +75,38 @@ pub async fn delete_json<T: DeserializeOwned>(url: &str) -> Result<T, String> {
     parse_resp(resp).await
 }
 
+pub async fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
+    let resp = with_auth(Request::get(url)).send().await.map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.binary().await.map_err(|e| e.to_string())
+}
+
+pub async fn put_bytes(url: &str, bytes: &[u8]) -> Result<FileNode, String> {
+    let arr = js_sys::Uint8Array::from(bytes);
+    let resp = with_auth(Request::put(url))
+        .header("Content-Type", "application/octet-stream")
+        .body(arr)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    parse_resp(resp).await
+}
+
+pub async fn post_bytes(url: &str, bytes: &[u8]) -> Result<FileNode, String> {
+    let arr = js_sys::Uint8Array::from(bytes);
+    let resp = with_auth(Request::post(url))
+        .header("Content-Type", "application/octet-stream")
+        .body(arr)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    parse_resp(resp).await
+}
+
 pub async fn upload_file_chunked(
     file: web_sys::File,
     parent_id: Option<String>,

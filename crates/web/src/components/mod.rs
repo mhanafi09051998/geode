@@ -1,3 +1,5 @@
+pub mod collab_panel;
+pub mod craft_editor;
 pub mod dialogs;
 pub mod dialogs_share;
 pub mod file_list;

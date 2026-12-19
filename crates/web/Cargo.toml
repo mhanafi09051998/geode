@@ -20,7 +20,7 @@ wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = [
     "Blob", "Clipboard", "CloseEvent", "DataTransfer", "Document", "DomTokenList",
     "DragEvent", "Element", "Event", "EventTarget", "File", "FileList", "FormData",
-    "Headers", "History", "HtmlDialogElement", "HtmlElement", "HtmlInputElement",
+    "Headers", "History", "HtmlDialogElement", "HtmlElement", "HtmlIFrameElement", "HtmlInputElement",
     "HtmlSelectElement", "HtmlTextAreaElement", "KeyboardEvent", "Location",
     "MediaQueryList", "MessageEvent", "Navigator", "Node", "RequestInit", "Response",
     "Storage", "Url", "WebSocket", "Window"

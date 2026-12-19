@@ -36,6 +36,8 @@ pub struct PublicConfigResp {
     pub smtp_enabled: bool,
     pub wopi_enabled: bool,
     pub dev_otp_mode: bool,
+    #[serde(default)]
+    pub craft_apps: crate::models::CraftAppsInfo,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

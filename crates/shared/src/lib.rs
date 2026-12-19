@@ -12,11 +12,33 @@ pub fn classify_kind(name: &str, mime: &str, is_folder: bool) -> NodeKind {
     }
     let lower = name.to_ascii_lowercase();
     let m = mime.to_ascii_lowercase();
-    if lower.ends_with(".gdoc") || m == "application/vnd.geode.doc" {
+    if lower.ends_with(".gdoc")
+        || lower.ends_with(".docx")
+        || lower.ends_with(".doc")
+        || lower.ends_with(".odt")
+        || lower.ends_with(".rtf")
+        || m == "application/vnd.geode.doc"
+        || m == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        || m == "application/vnd.oasis.opendocument.text"
+    {
         NodeKind::Doc
-    } else if lower.ends_with(".gsheet") || m == "application/vnd.geode.sheet" {
+    } else if lower.ends_with(".gsheet")
+        || lower.ends_with(".xlsx")
+        || lower.ends_with(".xls")
+        || lower.ends_with(".ods")
+        || lower.ends_with(".csv")
+        || m == "application/vnd.geode.sheet"
+        || m == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        || m == "application/vnd.oasis.opendocument.spreadsheet"
+    {
         NodeKind::Sheet
-    } else if lower.ends_with(".gslides") || m == "application/vnd.geode.slides" {
+    } else if lower.ends_with(".gslides")
+        || lower.ends_with(".pptx")
+        || lower.ends_with(".ppt")
+        || lower.ends_with(".deckcraft")
+        || m == "application/vnd.geode.slides"
+        || m == "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    {
         NodeKind::Slides
     } else if lower.ends_with(".pdf") || m == "application/pdf" {
         NodeKind::Pdf
@@ -62,6 +84,20 @@ pub fn guess_mime(name: &str) -> &'static str {
         "application/vnd.geode.sheet"
     } else if lower.ends_with(".gslides") {
         "application/vnd.geode.slides"
+    } else if lower.ends_with(".docx") {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    } else if lower.ends_with(".xlsx") {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    } else if lower.ends_with(".pptx") {
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    } else if lower.ends_with(".odt") {
+        "application/vnd.oasis.opendocument.text"
+    } else if lower.ends_with(".ods") {
+        "application/vnd.oasis.opendocument.spreadsheet"
+    } else if lower.ends_with(".rtf") {
+        "application/rtf"
+    } else if lower.ends_with(".deckcraft") {
+        "application/vnd.deckcraft.presentation"
     } else if lower.ends_with(".pdf") {
         "application/pdf"
     } else if lower.ends_with(".png") {
@@ -139,6 +175,9 @@ mod tests {
         assert_eq!(classify_kind("Plan.gdoc", "", false), NodeKind::Doc);
         assert_eq!(classify_kind("Budget.gsheet", "", false), NodeKind::Sheet);
         assert_eq!(classify_kind("Deck.gslides", "", false), NodeKind::Slides);
+        assert_eq!(classify_kind("Contract.docx", "", false), NodeKind::Doc);
+        assert_eq!(classify_kind("Forecast.xlsx", "", false), NodeKind::Sheet);
+        assert_eq!(classify_kind("Keynote.pptx", "", false), NodeKind::Slides);
         assert_eq!(classify_kind("Report.pdf", "application/pdf", false), NodeKind::Pdf);
         assert_eq!(classify_kind("photo.webp", "", false), NodeKind::Image);
         assert_eq!(classify_kind("clip.mp4", "", false), NodeKind::Video);

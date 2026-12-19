@@ -1,12 +1,14 @@
 mod auth;
 mod auth_otp;
 mod blobs;
+mod collab;
 mod config;
 mod db;
 mod files;
 mod files_dl;
 mod mail;
 mod office;
+mod office_templates;
 mod perm;
 mod sharing;
 mod social;
@@ -56,6 +58,8 @@ pub fn build_app(st: AppState) -> Router {
         .route("/nodes/{id}/restore", post(files_dl::restore_node))
         .route("/nodes/{id}/download", get(files_dl::download_node))
         .route("/nodes/{id}/office", get(office::get_office).put(office::save_office))
+        .route("/nodes/{id}/binary", put(office::save_binary))
+        .route("/nodes/{id}/export-copy", post(office::export_copy))
         .route("/nodes/{id}/wopi", get(wopi::wopi_session))
         .route("/nodes/{id}/versions", get(versions::list_versions))
         .route("/nodes/{id}/versions/{vid}/restore", post(versions::restore_version))
@@ -79,10 +83,13 @@ pub fn build_app(st: AppState) -> Router {
         .route("/public/{token}/download", get(sharing::public_link_download))
         .route("/admin/users", get(social::admin_list_users))
         .route("/admin/users/{id}", patch(social::admin_update_user))
-        .route("/ws", get(ws::ws_handler));
+        .route("/ws", get(ws::ws_handler))
+        .route("/ws/doc/{id}", get(collab::doc_ws_handler));
 
+    let craft_svc = ServeDir::new(&st.cfg.craft_dir);
     Router::new()
         .nest("/api", api)
+        .nest_service("/apps", craft_svc)
         .route("/wopi/files/{id}", get(wopi::wopi_check_file_info))
         .route("/wopi/files/{id}/contents", get(wopi::wopi_get_contents).post(wopi::wopi_put_contents))
         .route("/webdav", any(webdav::handle_webdav))
@@ -116,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
         events,
         wopi_secret: Arc::new(wopi_secret),
         mailer: Arc::new(mailer),
+        collab: Arc::new(collab::CollabHub::new()),
     };
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("Geode listening on http://{bind}");

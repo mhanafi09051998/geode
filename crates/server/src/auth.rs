@@ -137,6 +137,15 @@ pub fn extract_token(parts: &Parts) -> Option<String> {
                 }
         }
     }
+    if let Some(q) = parts.uri.query() {
+        for kv in q.split('&') {
+            if let Some(v) = kv.strip_prefix("token=")
+                && !v.is_empty()
+            {
+                return Some(v.to_string());
+            }
+        }
+    }
     None
 }
 
@@ -157,12 +166,18 @@ pub fn session_cookie(public_url: &str, token: &str) -> String {
 }
 
 pub async fn public_config(State(st): State<AppState>) -> Json<PublicConfigResp> {
+    let craft = &st.cfg.craft_dir;
     Json(PublicConfigResp {
         app_name: "Geode".into(),
         public_url: st.cfg.public_url.clone(),
         smtp_enabled: st.mailer.is_smtp(),
         wopi_enabled: st.cfg.wopi_url.is_some(),
         dev_otp_mode: st.mailer.is_dev_log(),
+        craft_apps: geode_shared::CraftAppsInfo {
+            wordcraft: craft.join("wordcraft/index.html").is_file(),
+            gridcraft: craft.join("gridcraft/index.html").is_file(),
+            deckcraft: craft.join("deckcraft/index.html").is_file(),
+        },
     })
 }
 

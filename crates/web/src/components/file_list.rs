@@ -9,9 +9,14 @@ use wasm_bindgen_futures::spawn_local;
 pub fn FileList(ctx: AppCtx) -> impl IntoView {
     let dragging = RwSignal::new(false);
 
+    let select_node = move |n: FileNode| {
+        ctx.selected.set(Some(n));
+        ctx.inspector_open.set(true);
+    };
+
     let open_node = move |n: FileNode| {
         if n.trashed_at.is_some() {
-            ctx.selected.set(Some(n));
+            select_node(n);
             return;
         }
         if n.is_folder {
@@ -158,7 +163,7 @@ pub fn FileList(ctx: AppCtx) -> impl IntoView {
                                     view! {
                                         <div
                                             class=move || if ctx.selected.get().is_some_and(|s| s.id == nid) { "grid-card selected" } else { "grid-card" }
-                                            on:click=move |_| ctx.selected.set(Some(nc_sel.clone()))
+                                            on:click=move |_| select_node(nc_sel.clone())
                                             on:dblclick=move |_| open_node(nc_open.clone())
                                         >
                                             <div class="grid-thumb">
@@ -209,13 +214,20 @@ pub fn FileList(ctx: AppCtx) -> impl IntoView {
                                             view! {
                                                 <tr
                                                     class=move || if ctx.selected.get().is_some_and(|s| s.id == nid) { "selected" } else { "" }
-                                                    on:click=move |_| ctx.selected.set(Some(n_sel.clone()))
+                                                    on:click=move |_| select_node(n_sel.clone())
                                                     on:dblclick=move |_| open_node(n_open.clone())
                                                 >
                                                     <td data-label="Name">
                                                         <div class="name-cell">
                                                             <KindIcon kind=n.kind/>
-                                                            <button class="name-btn" on:click=move |ev| { ev.stop_propagation(); open_node(n_open_btn.clone()); }>{n.name.clone()}</button>
+                                                            <button class="name-btn" on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                if n_open_btn.is_folder {
+                                                                    open_node(n_open_btn.clone());
+                                                                } else {
+                                                                    select_node(n_open_btn.clone());
+                                                                }
+                                                            }>{n.name.clone()}</button>
                                                         </div>
                                                     </td>
                                                     <td data-label="Owner" class="muted">{n.owner_name.clone()}</td>
