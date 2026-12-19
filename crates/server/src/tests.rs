@@ -65,7 +65,7 @@ async fn login_otp(env: &TestEnv, email: &str, name: Option<&str>) -> (String, V
     let (s, _) = req_json(env, Method::POST, "/api/auth/otp/request", None, Some(json!({ "email": email }))).await;
     assert_eq!(s, StatusCode::OK);
     let code = env.sent.lock().unwrap().iter().rev().find(|(e, _)| e == email).unwrap().1.clone();
-    let (s, v) = req_json(env, Method::POST, "/api/auth/otp/verify", None, Some(json!({ "email": email, "code": code, "name": name }))).await;
+    let (s, v) = req_json(env, Method::POST, "/api/auth/otp/verify", None, Some(json!({ "email": email, "code": code, "name": name, "remember": true }))).await;
     assert_eq!(s, StatusCode::OK, "otp verify failed: {v}");
     (v["token"].as_str().unwrap().to_string(), v["user"].clone())
 }

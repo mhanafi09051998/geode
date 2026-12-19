@@ -1,5 +1,5 @@
 //! Passwordless Email OTP request & verify (auto-provisions user accounts on first sign-in).
-use crate::auth::{constant_eq_bytes, session_cookie, token_hash, user_info, AuthUser, SESSION_TTL};
+use crate::auth::{constant_eq_bytes, session_cookie, token_hash, user_info, AuthUser, REMEMBER_TTL, SHORT_TTL};
 use crate::state::{db_err, err, new_id, new_token, now_ts, ApiResult, AppState};
 use axum::extract::State;
 use axum::http::header::SET_COOKIE;
@@ -167,14 +167,15 @@ pub async fn otp_verify(State(st): State<AppState>, Json(req): Json<OtpVerifyReq
                 AuthUser { id, email, name: display, is_admin, quota_bytes: st.cfg.default_quota_bytes, created_at: now }
             }
         };
+        let ttl = if req.remember { REMEMBER_TTL } else { SHORT_TTL };
         conn.execute(
             "INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES(?1, ?2, ?3, ?4)",
-            params![th, u.id, now, now + SESSION_TTL],
+            params![th, u.id, now, now + ttl],
         )
         .map_err(db_err)?;
         user_info(&conn, &u)
     };
     let mut resp = Json(AuthResp { token: tok.clone(), user: user_out }).into_response();
-    resp.headers_mut().insert(SET_COOKIE, session_cookie(&st.cfg.public_url, &tok).parse().unwrap());
+    resp.headers_mut().insert(SET_COOKIE, session_cookie(&st.cfg.public_url, &tok, req.remember).parse().unwrap());
     Ok(resp)
 }

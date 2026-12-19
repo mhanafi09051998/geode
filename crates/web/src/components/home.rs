@@ -1,4 +1,4 @@
-use crate::api::{post_json, set_token, toggle_theme};
+use crate::api::{post_json, set_token_remember, toggle_theme};
 use crate::components::icons::{GeodeLogo, SvgIcon};
 use crate::state::AppCtx;
 use geode_shared::{AuthResp, OtpRequestReq, OtpRequestResp, OtpVerifyReq};
@@ -9,6 +9,7 @@ use wasm_bindgen_futures::spawn_local;
 pub fn HomePage(ctx: AppCtx) -> impl IntoView {
     let email = RwSignal::new(String::new());
     let code = RwSignal::new(String::new());
+    let remember = RwSignal::new(true);
     let step = RwSignal::new(0u8); // 0 = email, 1 = code
     let busy = RwSignal::new(false);
     let err = RwSignal::new(Option::<String>::None);
@@ -49,10 +50,11 @@ pub fn HomePage(ctx: AppCtx) -> impl IntoView {
         busy.set(true);
         err.set(None);
         spawn_local(async move {
-            let body = OtpVerifyReq { email: em, code: cd, name: None };
+            let rem = remember.get_untracked();
+            let body = OtpVerifyReq { email: em, code: cd, name: None, remember: rem };
             match post_json::<_, AuthResp>("/api/auth/otp/verify", &body).await {
                 Ok(resp) => {
-                    set_token(Some(&resp.token));
+                    set_token_remember(Some(&resp.token), rem);
                     ctx.user.set(Some(resp.user));
                     ctx.reload_drives();
                     ctx.reload_files();
@@ -144,6 +146,14 @@ pub fn HomePage(ctx: AppCtx) -> impl IntoView {
                                             on:input=move |ev| code.set(event_target_value(&ev))
                                         />
                                     </div>
+                                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 12px;cursor:pointer">
+                                        <input
+                                            type="checkbox"
+                                            prop:checked=move || remember.get()
+                                            on:change=move |ev| remember.set(event_target_checked(&ev))
+                                        />
+                                        <span>"Ingat saya 7 hari ke depan"</span>
+                                    </label>
                                     <div class="otp-actions">
                                         <button class="btn btn-primary" type="submit" disabled=move || busy.get()>
                                             {move || if busy.get() { "Verifying..." } else { "Verify and open Drive" }}

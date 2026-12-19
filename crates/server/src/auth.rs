@@ -11,7 +11,8 @@ use geode_shared::{PublicConfigResp, UserInfo, WebdavPasswordResp};
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 
-pub const SESSION_TTL: i64 = 30 * 86_400;
+pub const REMEMBER_TTL: i64 = 7 * 86_400;
+pub const SHORT_TTL: i64 = 12 * 3600;
 
 #[derive(Clone, Debug)]
 pub struct AuthUser {
@@ -160,9 +161,10 @@ impl FromRequestParts<AppState> for AuthUser {
     }
 }
 
-pub fn session_cookie(public_url: &str, token: &str) -> String {
+pub fn session_cookie(public_url: &str, token: &str, remember: bool) -> String {
     let secure = if public_url.starts_with("https://") { "; Secure" } else { "" };
-    format!("geode_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL}{secure}")
+    let max_age = if remember { format!("; Max-Age={REMEMBER_TTL}") } else { String::new() };
+    format!("geode_session={token}; Path=/; HttpOnly; SameSite=Lax{max_age}{secure}")
 }
 
 pub async fn public_config(State(st): State<AppState>) -> Json<PublicConfigResp> {

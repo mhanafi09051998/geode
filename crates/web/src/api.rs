@@ -4,17 +4,33 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 pub fn get_token() -> Option<String> {
-    web_sys::window()
-        .and_then(|w| w.local_storage().ok().flatten())
-        .and_then(|s| s.get_item("geode_token").ok().flatten())
-        .filter(|s| !s.is_empty())
+    let win = web_sys::window()?;
+    if let Some(t) = win.local_storage().ok().flatten().and_then(|s| s.get_item("geode_token").ok().flatten()).filter(|s| !s.is_empty()) {
+        return Some(t);
+    }
+    win.session_storage().ok().flatten().and_then(|s| s.get_item("geode_token").ok().flatten()).filter(|s| !s.is_empty())
 }
 
 pub fn set_token(tok: Option<&str>) {
-    if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
-        match tok {
-            Some(t) => { let _ = s.set_item("geode_token", t); }
-            None => { let _ = s.remove_item("geode_token"); }
+    set_token_remember(tok, true);
+}
+
+pub fn set_token_remember(tok: Option<&str>, remember: bool) {
+    let Some(win) = web_sys::window() else { return; };
+    let ls = win.local_storage().ok().flatten();
+    let ss = win.session_storage().ok().flatten();
+    match tok {
+        Some(t) if remember => {
+            if let Some(s) = ls { let _ = s.set_item("geode_token", t); }
+            if let Some(s) = ss { let _ = s.remove_item("geode_token"); }
+        }
+        Some(t) => {
+            if let Some(s) = ls { let _ = s.remove_item("geode_token"); }
+            if let Some(s) = ss { let _ = s.set_item("geode_token", t); }
+        }
+        None => {
+            if let Some(s) = ls { let _ = s.remove_item("geode_token"); }
+            if let Some(s) = ss { let _ = s.remove_item("geode_token"); }
         }
     }
 }
