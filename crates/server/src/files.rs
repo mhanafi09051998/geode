@@ -141,7 +141,7 @@ pub async fn list_nodes(State(st): State<AppState>, user: AuthUser, Query(q): Qu
     } else {
         vec![]
     };
-    let quota = quota_info(&conn, &user.id, user.quota_bytes);
+    let quota = quota_info(&conn, &user.id, &st.cfg.data_dir, st.cfg.default_quota_bytes);
     Ok(Json(ListResp { view, parent_id: q.parent_id, drive_id: q.drive_id, breadcrumbs, items, quota }))
 }
 

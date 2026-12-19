@@ -60,18 +60,57 @@ fn max_role(a: Option<Role>, b: Role) -> Option<Role> {
     }
 }
 
-pub fn user_storage_used(conn: &Connection, user_id: &str) -> u64 {
+#[cfg(unix)]
+pub const OS_RESERVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+pub fn total_storage_used(conn: &Connection) -> u64 {
     conn.query_row(
-        "SELECT COALESCE(SUM(size), 0) FROM nodes WHERE owner_id = ?1 AND drive_id IS NULL AND is_folder = 0",
-        [user_id],
+        "SELECT COALESCE(SUM(size), 0) FROM nodes WHERE is_folder = 0",
+        [],
         |r| r.get::<_, i64>(0),
     )
     .unwrap_or(0)
     .max(0) as u64
 }
 
-pub fn quota_info(conn: &Connection, user_id: &str, quota_bytes: u64) -> QuotaInfo {
-    let used_bytes = user_storage_used(conn, user_id);
+/// Returns `(used_bytes, pool_total_bytes, usable_free_bytes)` shared across every user.
+#[cfg(unix)]
+pub fn shared_storage_pool(conn: &Connection, data_dir: &std::path::Path, fallback_bytes: u64) -> (u64, u64, u64) {
+    let used = total_storage_used(conn);
+    let _ = std::fs::create_dir_all(data_dir);
+    let free = std::ffi::CString::new(data_dir.to_string_lossy().as_bytes())
+        .ok()
+        .and_then(|c| {
+            let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+            let rc = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
+            if rc == 0 {
+                #[allow(clippy::unnecessary_cast)]
+                Some((st.f_bavail as u64).saturating_mul(st.f_frsize as u64))
+            } else {
+                None
+            }
+        });
+    match free {
+        Some(avail) => {
+            let usable = avail.saturating_sub(OS_RESERVE_BYTES);
+            (used, used.saturating_add(usable), usable)
+        }
+        None => {
+            let total = fallback_bytes.max(used);
+            (used, total, total.saturating_sub(used))
+        }
+    }
+}
+
+#[cfg(not(unix))]
+pub fn shared_storage_pool(conn: &Connection, _data_dir: &std::path::Path, fallback_bytes: u64) -> (u64, u64, u64) {
+    let used = total_storage_used(conn);
+    let total = fallback_bytes.max(used);
+    (used, total, total.saturating_sub(used))
+}
+
+pub fn quota_info(conn: &Connection, user_id: &str, data_dir: &std::path::Path, fallback_bytes: u64) -> QuotaInfo {
+    let (used_bytes, quota_bytes, _) = shared_storage_pool(conn, data_dir, fallback_bytes);
     let files_count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM nodes WHERE owner_id = ?1 AND drive_id IS NULL AND is_folder = 0 AND trashed_at IS NULL",

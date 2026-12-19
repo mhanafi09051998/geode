@@ -4,7 +4,7 @@ mod state;
 
 use api::get_json;
 use components::dialogs::{
-    AdminModal, ConfirmDeleteModal, MoveModal, NewDriveModal, NewFolderModal, RenameModal,
+    ConfirmDeleteModal, MoveModal, NewDriveModal, NewFolderModal, RenameModal,
     WebdavModal,
 };
 use components::dialogs_share::ShareModal;
@@ -79,7 +79,6 @@ fn App() -> impl IntoView {
                         ActiveModal::Preview(n) => view! { <PreviewModal node=n ctx=ctx/> }.into_any(),
                         ActiveModal::Office(n) => view! { <OfficeModal node=n ctx=ctx/> }.into_any(),
                         ActiveModal::Webdav => view! { <WebdavModal ctx=ctx/> }.into_any(),
-                        ActiveModal::Admin => view! { <AdminModal ctx=ctx/> }.into_any(),
                     }}
                     {move || ctx.upload_status.get().map(|s| view! { <div class="upload-queue small">{s}</div> })}
                     {move || ctx.toast.get().map(|msg| view! { <div class="toast" role="status">{msg}</div> })}

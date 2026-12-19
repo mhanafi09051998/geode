@@ -15,7 +15,6 @@ pub enum ActiveModal {
     Preview(FileNode),
     Office(FileNode),
     Webdav,
-    Admin,
 }
 
 #[derive(Clone, Copy)]

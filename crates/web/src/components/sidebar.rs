@@ -143,13 +143,6 @@ pub fn Sidebar(ctx: AppCtx) -> impl IntoView {
                 <SvgIcon path="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" size=18/>
                 <span>"Storage"</span>
             </button>
-            {move || ctx.user.get().is_some_and(|u| u.is_admin).then(|| view! {
-                <button class="nav-item" on:click=move |_| ctx.modal.set(ActiveModal::Admin)>
-                    <SvgIcon path="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" size=18/>
-                    <span>"Admin"</span>
-                </button>
-            })}
-
             <div class="quota-box">
                 {move || {
                     let q = ctx.quota.get();
@@ -157,7 +150,7 @@ pub fn Sidebar(ctx: AppCtx) -> impl IntoView {
                     let w = format!("{pct:.1}%");
                     view! {
                         <div class="quota-track"><div class="quota-fill" style:width=w></div></div>
-                        <div class="small muted">{format!("{} of {} used", format_bytes(q.used_bytes), format_bytes(q.quota_bytes))}</div>
+                        <div class="small muted">{format!("{} / {} ruang bersama", format_bytes(q.used_bytes), format_bytes(q.quota_bytes))}</div>
                     }
                 }}
             </div>

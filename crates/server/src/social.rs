@@ -1,12 +1,12 @@
 //! Full-text search (SQLite FTS5 + LIKE fallback), comments, activity feed, and admin quota controls.
 use crate::auth::AuthUser;
 use crate::files::load_node;
-use crate::perm::{log_activity, resolve_role, user_storage_used};
+use crate::perm::{log_activity, resolve_role};
 use crate::state::{db_err, err, new_id, now_ts, ApiResult, AppState};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use geode_shared::{ActivityItem, CommentItem, CommentReq, FileNode, UpdateQuotaReq, UserInfo};
+use geode_shared::{ActivityItem, CommentItem, CommentReq, FileNode};
 use rusqlite::params;
 use serde::Deserialize;
 
@@ -122,30 +122,4 @@ pub async fn list_activity(State(st): State<AppState>, user: AuthUser, Path(node
         Ok(ActivityItem { id: r.get(0)?, node_id: r.get(1)?, node_name: r.get(2)?, actor_name: r.get(3)?, action: r.get(4)?, detail: r.get(5)?, created_at: r.get(6)? })
     }).map_err(db_err)?;
     Ok(Json(rows.flatten().collect()))
-}
-
-pub async fn admin_list_users(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<UserInfo>>> {
-    if !user.is_admin { return Err(err(StatusCode::FORBIDDEN, "Admin only")); }
-    let conn = st.db.lock().map_err(db_err)?;
-    let mut stmt = conn.prepare("SELECT id, email, name, is_admin, quota_bytes, created_at FROM users ORDER BY created_at ASC").map_err(db_err)?;
-    let raw: Vec<(String, String, String, bool, u64, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? != 0, r.get::<_, i64>(4)?.max(0) as u64, r.get(5)?)))
-        .map_err(db_err)?.flatten().collect();
-    drop(stmt);
-    let out = raw.into_iter().map(|(id, email, name, is_admin, quota_bytes, created_at)| {
-        let used_bytes = user_storage_used(&conn, &id);
-        UserInfo { id, email, name, is_admin, quota_bytes, used_bytes, created_at }
-    }).collect();
-    Ok(Json(out))
-}
-
-pub async fn admin_update_user(State(st): State<AppState>, user: AuthUser, Path(target_id): Path<String>, Json(req): Json<UpdateQuotaReq>) -> ApiResult<Json<serde_json::Value>> {
-    if !user.is_admin { return Err(err(StatusCode::FORBIDDEN, "Admin only")); }
-    let conn = st.db.lock().map_err(db_err)?;
-    if let Some(adm) = req.is_admin {
-        conn.execute("UPDATE users SET quota_bytes = ?1, is_admin = ?2 WHERE id = ?3", params![req.quota_bytes as i64, i64::from(adm), target_id]).map_err(db_err)?;
-    } else {
-        conn.execute("UPDATE users SET quota_bytes = ?1 WHERE id = ?2", params![req.quota_bytes as i64, target_id]).map_err(db_err)?;
-    }
-    Ok(Json(serde_json::json!({ "ok": true })))
 }

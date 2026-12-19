@@ -1,5 +1,5 @@
 //! Live document collaboration rooms (WebSocket presence, editing indicator, real-time events).
-use crate::auth::{extract_token, lookup_session};
+use crate::auth::authenticate_parts;
 use crate::perm::resolve_role;
 use crate::state::{new_id, AppState};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -97,15 +97,10 @@ pub async fn doc_ws_handler(
     Path(node_id): Path<String>,
     parts: Parts,
 ) -> Response {
-    let Some(tok) = extract_token(&parts) else {
+    let Some(user) = authenticate_parts(&st, &parts) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let auth = st.db.lock().ok().and_then(|conn| {
-        let user = lookup_session(&conn, &tok)?;
-        let role = resolve_role(&conn, &user.id, &node_id)?;
-        Some((user, role))
-    });
-    let Some((user, role)) = auth else {
+    let Some(role) = st.db.lock().ok().and_then(|conn| resolve_role(&conn, &user.id, &node_id)) else {
         return StatusCode::FORBIDDEN.into_response();
     };
     let peer = CollabPeer {

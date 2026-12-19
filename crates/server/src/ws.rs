@@ -1,5 +1,5 @@
 //! Live WebSocket event stream for real-time file list updates across tabs/clients.
-use crate::auth::{extract_token, lookup_session};
+use crate::auth::authenticate_parts;
 use crate::state::AppState;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
@@ -9,11 +9,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 
 pub async fn ws_handler(ws: WebSocketUpgrade, State(st): State<AppState>, parts: Parts) -> Response {
-    let Some(tok) = extract_token(&parts) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let ok = st.db.lock().ok().and_then(|c| lookup_session(&c, &tok)).is_some();
-    if !ok {
+    if authenticate_parts(&st, &parts).is_none() {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     ws.on_upgrade(move |socket| run_socket(socket, st))

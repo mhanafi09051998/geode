@@ -33,6 +33,8 @@ pub struct Config {
     pub public_url: String,
     pub smtp: Option<SmtpConfig>,
     pub dev_log_otp: bool,
+    pub sso_secret: Option<String>,
+    pub sso_domain: Option<String>,
 }
 
 impl Config {
@@ -64,6 +66,8 @@ impl Config {
             env_opt("GEODE_DEV_LOG_OTP").as_deref(),
             Some("1") | Some("true") | Some("yes")
         );
+        let sso_secret = env_opt("GCLOUD_SSO_SECRET");
+        let sso_domain = env_opt("GCLOUD_SSO_DOMAIN");
         Self {
             bind,
             data_dir,
@@ -74,6 +78,8 @@ impl Config {
             public_url,
             smtp,
             dev_log_otp,
+            sso_secret,
+            sso_domain,
         }
     }
 }

@@ -26,6 +26,8 @@ fn setup() -> TestEnv {
         public_url: "http://localhost:8080".into(),
         smtp: None,
         dev_log_otp: false,
+        sso_secret: Some("test-sso-secret-key-0123456789".into()),
+        sso_domain: Some(".gcloud.my.id".into()),
     };
     let conn = db::open_and_migrate(&cfg.data_dir).unwrap();
     let sent = Arc::new(Mutex::new(Vec::new()));
@@ -84,9 +86,18 @@ async fn otp_auto_creates_first_admin_and_rejects_bad_code() {
 
     let (t1, u1) = login_otp(&env, "alice@example.com", Some("Alice")).await;
     let (_t2, u2) = login_otp(&env, "bob@example.com", None).await;
-    assert_eq!(u1["is_admin"], true);
+    assert_eq!(u1["is_admin"], false);
     assert_eq!(u2["is_admin"], false);
     assert_eq!(u2["name"], "bob");
+
+    // Verify shared gcloud_sso cookie auto-authenticates a new user without OTP
+    let sso_hdr = crate::sso::mint_sso_cookie("test-sso-secret-key-0123456789", ".gcloud.my.id", "carol@example.com", true);
+    let cookie_val = sso_hdr.split(';').next().unwrap();
+    let r = Request::builder().method(Method::GET).uri("/api/auth/me").header(header::COOKIE, cookie_val).body(Body::empty()).unwrap();
+    let (cs, cv, _) = send(&env, r).await;
+    assert_eq!(cs, StatusCode::OK);
+    assert_eq!(cv["email"], "carol@example.com");
+    assert_eq!(cv["is_admin"], false);
 
     let (s, me) = req_json(&env, Method::GET, "/api/auth/me", Some(&t1), None).await;
     assert_eq!(s, StatusCode::OK);

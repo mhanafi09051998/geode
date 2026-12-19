@@ -12,6 +12,7 @@ mod office_templates;
 mod perm;
 mod sharing;
 mod social;
+mod sso;
 mod state;
 mod upload;
 mod versions;
@@ -81,8 +82,6 @@ pub fn build_app(st: AppState) -> Router {
         .route("/public/{token}", get(sharing::public_link_info))
         .route("/public/{token}/verify", post(sharing::public_link_verify))
         .route("/public/{token}/download", get(sharing::public_link_download))
-        .route("/admin/users", get(social::admin_list_users))
-        .route("/admin/users/{id}", patch(social::admin_update_user))
         .route("/ws", get(ws::ws_handler))
         .route("/ws/doc/{id}", get(collab::doc_ws_handler));
 

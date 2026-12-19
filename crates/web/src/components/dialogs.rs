@@ -1,8 +1,8 @@
-use crate::api::{delete_json, get_json, patch_json, post_empty, post_json};
+use crate::api::{delete_json, patch_json, post_empty, post_json};
 use crate::state::{ActiveModal, AppCtx};
 use geode_shared::{
-    format_bytes, CreateFolderReq, CreateSharedDriveReq, FileNode, MoveReq, RenameReq,
-    SharedDrive, UpdateQuotaReq, UserInfo, WebdavPasswordResp,
+    CreateFolderReq, CreateSharedDriveReq, FileNode, MoveReq, RenameReq,
+    SharedDrive, WebdavPasswordResp,
 };
 use leptos::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -234,45 +234,6 @@ pub fn WebdavModal(ctx: AppCtx) -> impl IntoView {
                     </div>
                 })}
                 <button class="btn btn-primary" on:click=generate>"Generate new app password"</button>
-            </div>
-        </SimpleModal>
-    }
-}
-
-#[component]
-pub fn AdminModal(ctx: AppCtx) -> impl IntoView {
-    let users = RwSignal::new(Vec::<UserInfo>::new());
-    let load = move || {
-        spawn_local(async move {
-            if let Ok(list) = get_json::<Vec<UserInfo>>("/api/admin/users").await { users.set(list); }
-        });
-    };
-    load();
-    view! {
-        <SimpleModal title="Admin: Users & Quotas".into() ctx=ctx>
-            <div class="modal-body">
-                <For each=move || users.get() key=|u| u.id.clone() let:u>
-                    {
-                        let uid = u.id.clone();
-                        let cur_gb = (u.quota_bytes / (1024 * 1024 * 1024)).max(1);
-                        view! {
-                            <div class="list-row">
-                                <div>
-                                    <div class="small"><strong>{u.name}</strong>{if u.is_admin { " (admin)" } else { "" }}</div>
-                                    <div class="small muted">{format!("{} | {} used", u.email, format_bytes(u.used_bytes))}</div>
-                                </div>
-                                <button class="btn small" on:click=move |_| {
-                                    let id = uid.clone();
-                                    let next_bytes = (cur_gb + 10) * 1024 * 1024 * 1024;
-                                    spawn_local(async move {
-                                        let _ = patch_json::<_, serde_json::Value>(&format!("/api/admin/users/{id}"), &UpdateQuotaReq { quota_bytes: next_bytes, is_admin: None }).await;
-                                        load();
-                                    });
-                                }>{format!("{cur_gb} GB (+10)")}</button>
-                            </div>
-                        }
-                    }
-                </For>
             </div>
         </SimpleModal>
     }

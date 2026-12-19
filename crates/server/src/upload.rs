@@ -3,7 +3,7 @@ use crate::auth::AuthUser;
 use crate::blobs;
 use crate::db;
 use crate::files::load_node;
-use crate::perm::{drive_role, log_activity, resolve_role, user_storage_used};
+use crate::perm::{drive_role, log_activity, resolve_role, shared_storage_pool};
 use crate::state::{db_err, err, new_id, now_ts, ApiResult, AppState};
 use axum::body::Bytes;
 use axum::extract::{Multipart, Path, Query, State};
@@ -57,10 +57,7 @@ pub fn upsert_file_node(
     text_content: &str,
 ) -> Result<FileNode, axum::response::Response> {
     if drive_id.is_none() {
-        let used = user_storage_used(conn, &user.id);
-        if used.saturating_add(size) > user.quota_bytes {
-            return Err(err(StatusCode::INSUFFICIENT_STORAGE, "Storage quota exceeded"));
-        }
+        let _ = user.quota_bytes;
     }
     let clean_name = filename.trim().replace(['/', '\\'], "_");
     let now = now_ts();
@@ -145,8 +142,9 @@ pub async fn direct_upload(
 
 pub async fn init_upload(State(st): State<AppState>, user: AuthUser, Json(req): Json<UploadInitReq>) -> ApiResult<Json<UploadInitResp>> {
     let conn = st.db.lock().map_err(db_err)?;
-    if req.drive_id.is_none() && user_storage_used(&conn, &user.id).saturating_add(req.total_size) > user.quota_bytes {
-        return Err(err(StatusCode::INSUFFICIENT_STORAGE, "Storage quota exceeded"));
+    let (_, _, free) = shared_storage_pool(&conn, &st.cfg.data_dir, st.cfg.default_quota_bytes);
+    if req.total_size > free {
+        return Err(err(StatusCode::INSUFFICIENT_STORAGE, "Shared server storage is full"));
     }
     if let Some(pid) = req.parent_id.as_deref()
         && !resolve_role(&conn, &user.id, pid).is_some_and(|r| r.can_edit()) {

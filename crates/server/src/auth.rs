@@ -64,17 +64,72 @@ pub fn token_hash(raw: &str) -> String {
     Sha256::digest(raw.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn user_info(conn: &Connection, u: &AuthUser) -> UserInfo {
-    let used = crate::perm::user_storage_used(conn, &u.id);
+pub fn user_info(conn: &Connection, data_dir: &std::path::Path, fallback_bytes: u64, u: &AuthUser) -> UserInfo {
+    let (used_bytes, quota_bytes, _) = crate::perm::shared_storage_pool(conn, data_dir, fallback_bytes);
     UserInfo {
         id: u.id.clone(),
         email: u.email.clone(),
         name: u.name.clone(),
-        is_admin: u.is_admin,
-        quota_bytes: u.quota_bytes,
-        used_bytes: used,
+        is_admin: false,
+        quota_bytes,
+        used_bytes,
         created_at: u.created_at,
     }
+}
+
+pub fn find_or_create_user_by_email(
+    conn: &Connection,
+    email: &str,
+    name: Option<&str>,
+    default_quota: u64,
+) -> Result<AuthUser, Response> {
+    let em = email.trim().to_ascii_lowercase();
+    let existing: Option<AuthUser> = conn
+        .query_row(
+            "SELECT id, email, name, quota_bytes, created_at FROM users WHERE lower(email) = ?1",
+            [&em],
+            |r| {
+                Ok(AuthUser {
+                    id: r.get(0)?,
+                    email: r.get(1)?,
+                    name: r.get(2)?,
+                    is_admin: false,
+                    quota_bytes: r.get::<_, i64>(3)?.max(0) as u64,
+                    created_at: r.get(4)?,
+                })
+            },
+        )
+        .ok();
+    if let Some(u) = existing {
+        return Ok(u);
+    }
+    let id = new_id();
+    let now = now_ts();
+    let display = name
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| em.split('@').next().unwrap_or("User").to_string());
+    conn.execute(
+        "INSERT INTO users(id, email, name, password_hash, is_admin, quota_bytes, created_at)
+         VALUES(?1, ?2, ?3, '', 0, ?4, ?5)",
+        params![id, em, display, default_quota as i64, now],
+    )
+    .map_err(db_err)?;
+    Ok(AuthUser { id, email: em, name: display, is_admin: false, quota_bytes: default_quota, created_at: now })
+}
+
+pub fn authenticate_parts(state: &AppState, parts: &Parts) -> Option<AuthUser> {
+    let conn = state.db.lock().ok()?;
+    if let Some(tok) = extract_token(parts)
+        && let Some(u) = lookup_session(&conn, &tok)
+    {
+        return Some(u);
+    }
+    let secret = state.cfg.sso_secret.as_deref()?;
+    let cookie_hdr = parts.headers.get(COOKIE)?.to_str().ok()?;
+    let email = crate::sso::verify_sso_header(secret, cookie_hdr)?;
+    find_or_create_user_by_email(&conn, &email, None, state.cfg.default_quota_bytes).ok()
 }
 
 pub fn authenticate_basic(conn: &Connection, auth_header: &str) -> Option<AuthUser> {
@@ -153,11 +208,8 @@ pub fn extract_token(parts: &Parts) -> Option<String> {
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = Response;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        let Some(tok) = extract_token(parts) else {
-            return Err(err(StatusCode::UNAUTHORIZED, "Authentication required"));
-        };
-        let conn = state.db.lock().map_err(db_err)?;
-        lookup_session(&conn, &tok).ok_or_else(|| err(StatusCode::UNAUTHORIZED, "Session expired"))
+        authenticate_parts(state, parts)
+            .ok_or_else(|| err(StatusCode::UNAUTHORIZED, "Authentication required"))
     }
 }
 
@@ -189,13 +241,16 @@ pub async fn logout(State(st): State<AppState>, parts: Parts) -> ApiResult<Respo
         let _ = conn.execute("DELETE FROM sessions WHERE token_hash = ?1", [token_hash(&tok)]);
     }
     let mut resp = Json(serde_json::json!({ "ok": true })).into_response();
-    resp.headers_mut().insert(SET_COOKIE, "geode_session=; Path=/; HttpOnly; Max-Age=0".parse().unwrap());
+    resp.headers_mut().append(SET_COOKIE, "geode_session=; Path=/; HttpOnly; Max-Age=0".parse().unwrap());
+    if let Some(dom) = st.cfg.sso_domain.as_deref() {
+        resp.headers_mut().append(SET_COOKIE, crate::sso::clear_sso_cookie(dom).parse().unwrap());
+    }
     Ok(resp)
 }
 
 pub async fn me(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<UserInfo>> {
     let conn = st.db.lock().map_err(db_err)?;
-    Ok(Json(user_info(&conn, &user)))
+    Ok(Json(user_info(&conn, &st.cfg.data_dir, st.cfg.default_quota_bytes, &user)))
 }
 
 pub async fn create_webdav_password(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<WebdavPasswordResp>> {

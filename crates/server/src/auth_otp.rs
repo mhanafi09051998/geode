@@ -1,6 +1,6 @@
 //! Passwordless Email OTP request & verify (auto-provisions user accounts on first sign-in).
-use crate::auth::{constant_eq_bytes, session_cookie, token_hash, user_info, AuthUser, REMEMBER_TTL, SHORT_TTL};
-use crate::state::{db_err, err, new_id, new_token, now_ts, ApiResult, AppState};
+use crate::auth::{constant_eq_bytes, find_or_create_user_by_email, session_cookie, token_hash, user_info, REMEMBER_TTL, SHORT_TTL};
+use crate::state::{db_err, err, new_token, now_ts, ApiResult, AppState};
 use axum::extract::State;
 use axum::http::header::SET_COOKIE;
 use axum::http::StatusCode;
@@ -127,55 +127,19 @@ pub async fn otp_verify(State(st): State<AppState>, Json(req): Json<OtpVerifyReq
         }
         let _ = conn.execute("DELETE FROM otp_codes WHERE email = ?1", [&email]);
 
-        let existing: Option<AuthUser> = conn
-            .query_row(
-                "SELECT id, email, name, is_admin, quota_bytes, created_at FROM users WHERE lower(email) = ?1",
-                [&email],
-                |r| {
-                    Ok(AuthUser {
-                        id: r.get(0)?,
-                        email: r.get(1)?,
-                        name: r.get(2)?,
-                        is_admin: r.get::<_, i64>(3)? != 0,
-                        quota_bytes: r.get::<_, i64>(4)?.max(0) as u64,
-                        created_at: r.get(5)?,
-                    })
-                },
-            )
-            .optional()
-            .map_err(db_err)?;
-
-        let u = match existing {
-            Some(u) => u,
-            None => {
-                let count: i64 = conn.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0)).map_err(db_err)?;
-                let is_admin = count == 0;
-                let id = new_id();
-                let display = req
-                    .name
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                    .unwrap_or_else(|| email.split('@').next().unwrap_or("User").to_string());
-                conn.execute(
-                    "INSERT INTO users(id, email, name, password_hash, is_admin, quota_bytes, created_at)
-                     VALUES(?1, ?2, ?3, '', ?4, ?5, ?6)",
-                    params![id, email, display, i64::from(is_admin), st.cfg.default_quota_bytes as i64, now],
-                )
-                .map_err(db_err)?;
-                AuthUser { id, email, name: display, is_admin, quota_bytes: st.cfg.default_quota_bytes, created_at: now }
-            }
-        };
+        let u = find_or_create_user_by_email(&conn, &email, req.name.as_deref(), st.cfg.default_quota_bytes)?;
         let ttl = if req.remember { REMEMBER_TTL } else { SHORT_TTL };
         conn.execute(
             "INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES(?1, ?2, ?3, ?4)",
             params![th, u.id, now, now + ttl],
         )
         .map_err(db_err)?;
-        user_info(&conn, &u)
+        user_info(&conn, &st.cfg.data_dir, st.cfg.default_quota_bytes, &u)
     };
     let mut resp = Json(AuthResp { token: tok.clone(), user: user_out }).into_response();
-    resp.headers_mut().insert(SET_COOKIE, session_cookie(&st.cfg.public_url, &tok, req.remember).parse().unwrap());
+    resp.headers_mut().append(SET_COOKIE, session_cookie(&st.cfg.public_url, &tok, req.remember).parse().unwrap());
+    if let (Some(sec), Some(dom)) = (st.cfg.sso_secret.as_deref(), st.cfg.sso_domain.as_deref()) {
+        resp.headers_mut().append(SET_COOKIE, crate::sso::mint_sso_cookie(sec, dom, &email, req.remember).parse().unwrap());
+    }
     Ok(resp)
 }
